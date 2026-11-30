@@ -222,8 +222,9 @@ function openPerson(i) {
     <p class="sub">I-type ang secret code na pinadala sa'yo ng host, tapos bunot na!</p>
     <label for="code">Secret code</label><input id="code" class="pin code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="e.g. PAROL">
     <p class="err" id="err"></p>
-    <div class="row"><button class="btn gold" data-m="draw">Bunutin!</button><button class="btn ghost" data-m="view">Tingnan ang wishlist</button></div>
-    ${notYou(p.name)}`);
+    <div class="row"><button class="btn gold" data-m="draw" style="font-size:18px;padding:12px 32px">Bumunot!</button></div>
+    ${notYou(p.name)}
+    <p class="hint" style="margin-top:14px;border-top:2px dashed var(--line);padding-top:12px">Gusto mong baguhin ang sarili mong wishlist? <a href="#" data-m="edit" style="color:var(--red);font-weight:800">I-edit dito</a></p>`);
   if (p.done) return showWish(p);
   wishForm(p, false);
 }
@@ -246,7 +247,7 @@ function showReveal(r) {
   const idx = ST.people.findIndex(x => x.name === p.name);
   openM(`<div class="reveal">
     ${giftSVG(idx < 0 ? 0 : idx, true, 'lid').replace('class="rib"', 'class="rib" style="display:none"')}
-    <p class="sub" style="margin:0">${esc(p.name)}, ikaw ang Secret Santa ni</p>
+    <p class="sub" style="margin:0;font-weight:800">Ang nabunot mo ay</p>
     <div class="big nm" id="mt">${esc(r.receiver)}</div>
     <div class="mfacts">${[s.budget && 'Budget: ' + s.budget, s.date && 'Exchange: ' + s.date].filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('')}</div>
     <div class="wl"><h3>Wishlist ni ${esc(r.receiver)}</h3><ul>${items(r.wish).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
@@ -254,6 +255,7 @@ function showReveal(r) {
 }
 $('mbody').addEventListener('click', async e => {
   const b = e.target.closest('[data-m]'); if (!b || !cur) return;
+  e.preventDefault();
   const m = b.dataset.m, err = $('err'), p = cur;
   if (m === 'edit') return wishForm(p, true);
   if (m === 'view') return showWish(p);
