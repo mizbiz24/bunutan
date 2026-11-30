@@ -95,7 +95,14 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--gold);ou
 .stage svg.big-gift{width:min(300px,62vw);height:auto;overflow:visible}
 .picks{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:620px}
 .picks button{font:inherit;font-weight:800;font-size:18px;min-height:52px;padding:10px 22px;border-radius:99px;border:0;background:var(--paper);color:var(--ink);cursor:pointer}
-.picks button:hover{background:var(--gold)}
+.picks button:hover{background:#ffe8a3}
+.picks button.lit{background:var(--gold);transform:scale(1.12);box-shadow:0 0 0 4px #fff,0 0 30px 8px rgba(246,196,69,.8)}
+.picks button{transition:transform .08s,background .08s}
+.picks button.win{animation:winp .6s ease-in-out 3}
+@keyframes winp{50%{transform:scale(1.25)}}
+.picks.busy button{pointer-events:none}
+.st-top .tools{display:flex;gap:8px}
+.or{color:#ffe3e8;font-size:15px;margin:0}
 .stage .btn{font-size:20px;padding:14px 34px;min-height:56px}
 .lidg.go{animation:lidfly 1s ease-in forwards}
 @keyframes lidfly{30%{transform:translateY(-10px) rotate(-5deg)}100%{transform:translate(60px,-220px) rotate(35deg);opacity:0}}
@@ -129,7 +136,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--gold);ou
   <div class="demo" id="demo" hidden></div>
 </div>
 <div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><button class="x" id="x" aria-label="Isara">×</button><div id="mbody"></div></div></div>
-<div class="stage" id="stage" role="dialog" aria-modal="true" aria-label="Palitan ng regalo"><div class="st-top"><span id="stprog"></span><button class="x" id="stx" aria-label="Isara">×</button></div><div class="st-in" id="stbody"></div></div>
+<div class="stage" id="stage" role="dialog" aria-modal="true" aria-label="Palitan ng regalo"><div class="st-top"><span id="stprog"></span><span class="tools"><button class="x" id="snd" aria-label="Sound on/off" title="Sound">♪</button><button class="x" id="stx" aria-label="Isara">×</button></span></div><div class="st-in" id="stbody"></div></div>
 <script>
 {
 /* ====== I-PASTE DITO ANG WEB APP URL NG APPS SCRIPT MO ======
@@ -329,6 +336,46 @@ function confetti() {
     document.body.appendChild(c); setTimeout(() => c.remove(), 5000);
   }
 }
+/* sounds (gawa sa browser, walang file) */
+let AC = null, muted = false;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return muted ? null : AC; }
+function tone(f, t0, dur, type, vol) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .2, t + .01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .05);
+}
+function noise(t0, dur, vol) {
+  const a = ac(); if (!a) return;
+  const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+  f.type = 'bandpass'; f.frequency.value = 900; g.gain.value = vol || .3; src.buffer = buf;
+  src.connect(f).connect(g).connect(a.destination); src.start(a.currentTime + t0);
+}
+const SFX = {
+  tick() { tone(1400, 0, .05, 'square', .06); },
+  ding() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * .09, .5, 'sine', .18)); },
+  roll() { for (let i = 0; i < 22; i++) noise(i * .045, .05, .12 + i * .01); },
+  fanfare() { [[392, 0], [523, .12], [659, .24], [784, .36]].forEach(([f, t]) => tone(f, t, .3, 'triangle', .22)); [523, 659, 784, 1047].forEach(f => tone(f, .5, 1.2, 'triangle', .14)); noise(.48, .25, .5); for (let i = 0; i < 8; i++) tone(2000 + Math.random() * 2000, .6 + i * .08, .25, 'sine', .05); },
+  end() { [523, 587, 659, 784, 880, 1047].forEach((f, i) => tone(f, i * .1, .4, 'triangle', .18)); [523, 659, 784].forEach(f => tone(f, .7, 1.6, 'sine', .12)); }
+};
+function raffle() {
+  const wrap = $('stbody').querySelector('.picks'); if (!wrap) return;
+  const btns = [...wrap.querySelectorAll('button')]; if (!btns.length) return;
+  wrap.classList.add('busy'); const rb = $('stbody').querySelector('[data-raffle]'); if (rb) rb.disabled = true;
+  const L = btns.length, steps = L * 3 + Math.floor(Math.random() * L) + 8;
+  let i = 0, cur = Math.floor(Math.random() * L);
+  const step = () => {
+    btns.forEach(b => b.classList.remove('lit'));
+    cur = (cur + 1) % L; btns[cur].classList.add('lit'); SFX.tick();
+    i++;
+    if (i < steps) { const k = i / steps; setTimeout(step, 55 + Math.pow(k, 3) * 420); }
+    else { btns[cur].classList.add('win'); SFX.ding(); setTimeout(() => showGift(btns[cur].dataset.g), 1700); }
+  };
+  step();
+}
 async function startShow() {
   const r = await api('reveal', {});
   if (!r.ok) { $('status').insertAdjacentHTML('beforeend', `<span>${esc(r.error)}</span>`); return; }
@@ -341,7 +388,8 @@ function prog() {
 function showPick(q) {
   prog();
   const left = SH.pairs.filter(x => !SH.done.includes(x.giver));
-  $('stbody').innerHTML = `<h2>${esc(q)}</h2><div class="picks">${left.map(x => `<button data-g="${esc(x.giver)}">${esc(x.giver)}</button>`).join('')}</div>`;
+  $('stbody').innerHTML = `<h2>${esc(q)}</h2><div class="picks">${left.map(x => `<button data-g="${esc(x.giver)}">${esc(x.giver)}</button>`).join('')}</div>
+    ${left.length > 1 ? `<button class="btn gold" data-raffle="1">I-raffle!</button><p class="or">o i-tap ang pangalan para pumili</p>` : ''}`;
 }
 function showGift(giver) {
   prog();
@@ -354,12 +402,12 @@ function openGift(giver) {
   const pair = SH.pairs.find(x => x.giver === giver); if (!pair) return;
   const svg = $('gwrap').querySelector('svg'), lid = svg.querySelector('.lidg'), rib = svg.querySelector('.rib');
   $('stbody').querySelector('[data-open]').remove();
-  svg.classList.add('shk');
+  svg.classList.add('shk'); SFX.roll();
   setTimeout(() => {
     svg.classList.remove('shk'); if (rib) rib.style.display = 'none'; lid.classList.add('go');
     setTimeout(() => {
       if (!SH.done.includes(giver)) SH.done.push(giver);
-      prog(); confetti();
+      prog(); confetti(); SFX.fanfare();
       const next = SH.pairs.find(x => x.giver === pair.receiver && !SH.done.includes(x.giver));
       const left = SH.pairs.filter(x => !SH.done.includes(x.giver));
       const nextBtn = next ? `<button class="btn gold" data-g="${esc(next.giver)}">Si ${esc(next.giver)} naman ang magbibigay</button>`
@@ -373,17 +421,20 @@ function openGift(giver) {
 function endShow() {
   prog();
   $('stbody').innerHTML = `<h2>Tapos na ang palitan!</h2><div class="who boom" style="font-size:clamp(44px,9vw,80px)">Maligayang Pasko!</div><button class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.4)" data-close="1">Isara</button>`;
-  confetti();
+  confetti(); SFX.end();
 }
 $('stage').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !SH) return;
-  if (t.dataset.g) showGift(t.dataset.g);
+  if (t.dataset.raffle) raffle();
+  else if (t.closest('.picks.busy')) return;
+  else if (t.dataset.g) showGift(t.dataset.g);
   else if (t.dataset.open) openGift(t.dataset.open);
   else if (t.dataset.pick) showPick('Sino ang susunod?');
   else if (t.dataset.end) endShow();
   else if (t.dataset.close) $('stage').classList.remove('on');
 });
 $('stx').onclick = () => $('stage').classList.remove('on');
+$('snd').onclick = () => { muted = !muted; $('snd').textContent = muted ? '✕♪' : '♪'; $('snd').style.opacity = muted ? .5 : 1; if (!muted) SFX.ding(); };
 $('status').addEventListener('click', e => { if (e.target.closest('[data-show]')) startShow(); });
 
 if (DEMO) {
